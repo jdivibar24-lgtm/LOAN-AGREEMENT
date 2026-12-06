@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loan / Utang Agreement Form</title>
+  <!-- html2pdf library para ma-convert sa PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 16px;
+      color: #222;
+    }
+    .container {
+      max-width: 720px;
+      margin: auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    h2 { margin-top: 0; color: #1a365d; }
+    .badge {
+      display: inline-block;
+      background: #e6f0ff;
+      color: #1a365d;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    label { font-size: 13px; font-weight: bold; display: block; margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+    .section { margin-top: 18px; padding-top: 14px; border-top: 1px solid #eee; }
+    video, canvas, #selfiePreview {
+      width: 100%;
+      max-width: 260px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      display: block;
+      margin-top: 6px;
+    }
+    #signaturePad {
+      max-width: 100%;
+      height: 150px;
+      background: #fafafa;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .btn {
+      background: #1a365d;
+      color: #fff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 8px;
+      margin-right: 6px;
+    }
+    .btn-secondary { background: #555; }
+    .btn-success { background: #1e7e34; width: 100%; font-size: 16px; padding: 12px; margin-top: 20px; }
+    .summary-box {
+      background: #f8fafc;
+      border: 1px solid #dce3ec;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    /* Printable Agreement Layout */
+    #agreementDocument {
+      display: none;
+      background: #fff;
+      padding: 24px;
+      border: 1px solid #ddd;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 2px solid #222;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .doc-info {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .doc-selfie {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border: 1px solid #999;
+    }
+    .doc-breakdown {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #f3f4f6;
+      padding: 10px;
+      margin: 14px 0;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .doc-sig img {
+      max-height: 70px;
+      border-bottom: 1px solid #000;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container" id="formContainer">
+  <h2>Cash Loan / Utang Agreement Form</h2>
+  <div class="badge" id="planBadge">Plan: Standard</div>
+
+  <div class="grid">
+    <div>
+      <label>Full Name</label>
+      <input type="text" id="fullName" placeholder="Juan Dela Cruz" required />
+    </div>
+    <div>
+      <label>Contact Number</label>
+      <input type="tel" id="contactNumber" placeholder="09XXXXXXXXX" required />
+    </div>
+    <div>
+      <label>Complete Address</label>
+      <input type="text" id="address" placeholder="Barangay, Municipality/City" required />
+    </div>
+    <div>
+      <label>Principal Amount (PHP)</label>
+      <input type="number" id="amount" value="5000" min="100" oninput="calculateLoan()" />
+    </div>
+    <div>
+      <label>Date Borrowed</label>
+      <input type="date" id="dateBorrowed" onchange="calculateLoan()" />
+    </div>
+    <div>
+      <label>Plan / Term</label>
+      <select id="planSelect" onchange="calculateLoan()">
+        <option value="15w">15% / 7 Days (Weekly Plan)</option>
+        <option value="10w">10% / 7 Days (Weekly Plan)</option>
+        <option value="20m">20% / 30 Days (Monthly Plan)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="summary-box" id="loanSummary">
+    <strong>Total Payable:</strong> PHP 5,750.00 | <strong>Due Date:</strong> -
+  </div>
+
+  <!-- Live Selfie Capture -->
+  <div class="section">
+    <label>1. Live Selfie Verification</label>
+    <video id="camera" autoplay playsinline></video>
+    <canvas id="selfieCanvas" style="display:none;"></canvas>
+    <img id="selfiePreview" style="display:none;" alt="Selfie Preview" />
+    <div>
+      <button type="button" class="btn btn-secondary" onclick="startCamera()">Open Camera</button>
+      <button type="button" class="btn" onclick="captureSelfie()">Capture Selfie</button>
+    </div>
+  </div>
+
+  <!-- Digital Signature -->
+  <div class="section">
+    <label>2. Borrower's Digital Signature</label>
+    <canvas id="signaturePad" width="600" height="150"></canvas>
+    <button type="button" class="btn btn-secondary" onclick="clearSignature()">Clear Signature</button>
+  </div>
+
+  <button type="button" class="btn btn-success" onclick="generatePDF()">Submit & Download PDF Agreement</button>
+</div>
+
+<!-- Hidden Document Template para sa PDF Export -->
+<div class="container" id="agreementDocument">
+  <div class="doc-header">
+    <div>
+      <strong style="font-size:16px;">CASH LOAN / UTANG AGREEMENT</strong><br />
+      <span id="docSubtitle">Promissory Note & Signed Acknowledgment Receipt</span>
+    </div>
+    <div style="text-align:right;">
+      <strong>REF:</strong> <span id="docRef"></span><br />
+      <span id="docTimestamp"></span>
+    </div>
+  </div>
+
+  <div class="doc-info">
+    <div>
+      <p><strong>Full Name:</strong> <span id="docName"></span></p>
+      <p><strong>Contact Number:</strong> <span id="docContact"></span></p>
+      <p><strong>Complete Address:</strong> <span id="docAddress"></span></p>
+      <p><strong>Date Borrowed:</strong> <span id="docDateBorrowed"></span></p>
+      <p><strong>Promised Due Date:</strong> <span id="docDueDate" style="color:#b91c1c;font-weight:bold;"></span></p>
+    </div>
+    <div style="text-align:center;">
+      <img id="docSelfieImg" class="doc-selfie" alt="Verified Selfie" /><br />
+      <small><strong>VERIFIED SELFIE</strong></small>
+    </div>
+  </div>
+
+  <div class="doc-breakdown">
+    <div><small>PRINCIPAL</small><br /><strong id="docPrincipal"></strong></div>
+    <div><small>INTEREST & CYCLE</small><br /><strong id="docRate"></strong></div>
+    <div><small>TOTAL DUE</small><br /><strong id="docTotal" style="color:#b91c1c;"></strong></div>
+    <div><small>LATE PENALTY</small><br /><strong>1% / day</strong></div>
+  </div>
+
+  <p><strong>Terms & Acknowledgment:</strong><br />
+  I, <strong id="docAckName"></strong>, hereby acknowledge receipt of the principal amount stated above and agree to settle the full balance—including applicable interest and any late payment penalties—on or before <strong id="docAckDue"></strong>.</p>
+
+  <div class="doc-sig" style="margin-top:24px;">
+    <img id="docSigImg" alt="Signature" /><br />
+    <strong id="docSigName"></strong><br />
+    <small>Borrower's Digital Signature</small>
+  </div>
+</div>
+
+<script>
+  const plans = {
+    "15w": { label: "15% / Weekly Plan", rate: 0.15, days: 7, rateText: "15% / 7 days" },
+    "10w": { label: "10% / Weekly Plan", rate: 0.10, days: 7, rateText: "10% / 7 days" },
+    "20m": { label: "20% / Monthly Plan", rate: 0.20, days: 30, rateText: "20% / 30 days" }
+  };
+
+  let selfieDataUrl = "";
+  let stream = null;
+
+  // 1. Basahin ang ?plan= parameter sa URL
+  window.onload = () => {
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("dateBorrowed").value = today;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const planParam = urlParams.get("plan");
+    if (planParam && plans[planParam]) {
+      document.getElementById("planSelect").value = planParam;
+    }
+    calculateLoan();
+  };
+
+  // 2. Compute ng interest at due date
+  function calculateLoan() {
+    const amount = parseFloat(document.getElementById("amount").value) || 0;
+    const planKey = document.getElementById("planSelect").value;
+    const dateStr = document.getElementById("dateBorrowed").value;
+    const plan = plans[planKey];
+
+    document.getElementById("planBadge").innerText = "Plan: " + plan.label;
+
+    const total = amount + (amount * plan.rate);
+    let dueDateStr = "-";
+
+    if (dateStr) {
+      const d = new Date(dateStr);
+      d.setDate(d.getDate() + plan.days);
+      dueDateStr = d.toISOString().split("T")[0];
+    }
+
+    document.getElementById("loanSummary").innerHTML =
+      `<strong>Total Payable:</strong> PHP ${total.toLocaleString("en-PH", {minimumFractionDigits: 2})} | ` +
+      `<strong>Due Date:</strong> ${dueDateStr}`;
+
+    return { amount, total, dueDateStr, plan };
+  }
+
+  // 3. Camera functions para sa selfie
+  async function startCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      document.getElementById("camera").srcObject = stream;
+    } catch (err) {
+      alert("Hindi ma-access ang camera. I-allow ang camera permission sa browser.");
+    }
+  }
+
+  function captureSelfie() {
+    const video = document.getElementById("camera");
+    const canvas = document.getElementById("selfieCanvas");
+    if (!video.srcObject) return alert("Buksan muna ang camera.");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    selfieDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+    const preview = document.getElementById("selfiePreview");
+    preview.src = selfieDataUrl;
+    preview.style.display = "block";
+  }
+
+  // 4. Signature Pad logic (Mouse & Touch)
+  const sigCanvas = document.getElementById("signaturePad");
+  const sigCtx = sigCanvas.getContext("2d");
+  sigCtx.lineWidth = 2;
+  sigCtx.lineCap = "round";
+  let drawing = false;
+
+  function getPos(e) {
+    const rect = sigCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (sigCanvas.width / rect.width),
+      y: (clientY - rect.top) * (sigCanvas.height / rect.height)
+    };
+  }
+
+  sigCanvas.addEventListener("mousedown", (e) => { drawing = true; const p = getPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); });
+  sigCanvas.addEventListener("mousemove", (e) => { if (!drawing) return; const p = getPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); });
+  window.addEventListener("mouseup", () => { drawing = false; });
+
+  sigCanvas.addEventListener("touchstart", (e) => { e.preventDefault(); drawing = true; const p = getPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); });
+  sigCanvas.addEventListener("touchmove", (e) => { e.preventDefault(); if (!drawing) return; const p = getPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); });
+  window.addEventListener("touchend", () => { drawing = false; });
+
+  function clearSignature() {
+    sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+  }
+
+  // 5. Generate PDF
+  function generatePDF() {
+    const name = document.getElementById("fullName").value.trim();
+    const contact = document.getElementById("contactNumber").value.trim();
+    const address = document.getElementById("address").value.trim();
+    const dateBorrowed = document.getElementById("dateBorrowed").value;
+
+    if (!name || !contact || !address || !selfieDataUrl) {
+      return alert("Pakikumpleto ang lahat ng detalye at mag-capture ng selfie.");
+    }
+
+    const { amount, total, dueDateStr, plan } = calculateLoan();
+    const refId = "LN-" + Date.now().toString().slice(-8);
+
+    document.getElementById("docRef").innerText = refId;
+    document.getElementById("docTimestamp").innerText = new Date().toLocaleString();
+    document.getElementById("docSubtitle").innerText = `Promissory Note & Signed Acknowledgment Receipt (${plan.label})`;
+    document.getElementById("docName").innerText = name;
+    document.getElementById("docContact").innerText = contact;
+    document.getElementById("docAddress").innerText = address;
+    document.getElementById("docDateBorrowed").innerText = dateBorrowed;
+    document.getElementById("docDueDate").innerText = dueDateStr;
+    document.getElementById("docSelfieImg").src = selfieDataUrl;
+
+    document.getElementById("docPrincipal").innerText = "PHP " + amount.toLocaleString("en-PH", {minimumFractionDigits: 2});
+    document.getElementById("docRate").innerText = plan.rateText;
+    document.getElementById("docTotal").innerText = "PHP " + total.toLocaleString("en-PH", {minimumFractionDigits: 2});
+
+    document.getElementById("docAckName").innerText = name;
+    document.getElementById("docAckDue").innerText = dueDateStr;
+    document.getElementById("docSigImg").src = sigCanvas.toDataURL();
+    document.getElementById("docSigName").innerText = name;
+
+    const docElement = document.getElementById("agreementDocument");
+    docElement.style.display = "block";
+
+    html2pdf().from(docElement).set({
+      margin: 10,
+      filename: `Utang_${name.replace(/\s+/g, "_")}.pdf`,
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+    }).save().then(() => {
+      docElement.style.display = "none";
+    });
+  }
+</script>
+
+</body>
+</html>
